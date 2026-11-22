@@ -2,7 +2,7 @@
 
 Phone approvals for Inngest, Temporal and Vercel Workflow runs. Your workflow asks, your user taps Approve or Deny.
 
-[Full walkthrough: human approval for workflow runners](https://pushary.com/human-in-the-loop?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme)
+[Human in the loop for AI agents](https://pushary.com/human-in-the-loop?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme) · [Durable workflows guide](https://pushary.com/docs/agents/adapters?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme#durable-workflows-inngest-temporal-vercel-workflow) · [Report a problem](https://github.com/Pushary/pushary-durable/issues)
 
 [![CI](https://github.com/Pushary/pushary-durable/actions/workflows/ci.yml/badge.svg)](https://github.com/Pushary/pushary-durable/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@pushary/durable)](https://www.npmjs.com/package/@pushary/durable)
@@ -13,6 +13,14 @@ Phone approvals for Inngest, Temporal and Vercel Workflow runs. Your workflow as
 - A Pushary Partner plan, from $99 a month. [Start the trial](https://pushary.com/sign-up?from=agent&plan=partner&utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=partner-start).
 - An API key from [Partner onboarding](https://pushary.com/onboarding/partner?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=partner-start), set as `PUSHARY_API_KEY`.
 - Your users install the free Pushary app ([iPhone](https://apps.apple.com/us/app/pushary/id6785677563), [Android](https://play.google.com/store/apps/details?id=com.pushary.app)). They never sign up or pay.
+
+## What your customer gets
+
+1. They open your connect link once. It shows your product's name and logo and connects their phone.
+2. When your workflow reaches the approval step, a push notification titled with your product name arrives, such as **Acme needs your approval**. The run is parked and uses no compute while they decide, for minutes or hours.
+3. They tap Approve or Deny. Pushary posts the signed answer to your callback, and your code runs the action only on a yes.
+
+Pushary hosts the phone delivery, the decision record and the [audit log](https://pushary.com/docs/agents/audit-log?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme). Inngest, Temporal or Vercel Workflow keeps the parked run. Your app keeps its own sign-in, the `correlationId` to run mapping and the action itself.
 
 ## Quick start
 
@@ -172,6 +180,13 @@ verifies the HMAC signature) before you act.
 ## Example
 
 A runnable example is in [`examples/`](examples).
+
+## Links
+
+- [Durable workflows guide](https://pushary.com/docs/agents/adapters?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme#durable-workflows-inngest-temporal-vercel-workflow) in the Pushary docs.
+- [Partner plan](https://pushary.com/partners?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme), from $99 a month. All plans are on the [pricing page](https://pushary.com/pricing?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme).
+- [Browser demo](https://pushary.com/try?utm_source=github&utm_medium=oss-adapter&utm_campaign=pushary-durable&utm_content=readme) of one approval.
+- Other adapters: [Mastra](https://github.com/Pushary/pushary-mastra), [LangGraph](https://github.com/Pushary/pushary-langgraph), and the [server SDK](https://github.com/Pushary/pushary-server) this package is built on.
 
 ## License
 
