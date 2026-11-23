@@ -67,6 +67,20 @@ whichever one you already run.
 The wait is durable on Pushary's side (a decisions ledger) and on yours (the
 orchestrator's snapshot), so nothing is lost across a restart.
 
+## Try the refund callback locally
+
+A store asks its customer to approve a refund. The customer taps **Approve**, but the delivery service sends that same answer twice. How many refunds does the store record?
+
+From a clone of this repository, run the following with Node 24 or later:
+
+```sh
+npm install
+npm run build
+node examples/refund-receipt.mjs
+```
+
+The example signs test answers locally and reopens a temporary SQLite database for each delivery. Two approvals for the same decision record one simulated refund. A denial or a missing answer records zero. No phone, account, model or payment provider is needed. In a live app, enroll the customer through Partner and give your payment provider a stable refund idempotency key as well.
+
 ## Inngest
 
 ```ts
@@ -103,7 +117,7 @@ export async function POST(req: Request) {
   const raw = await req.text()
   const approval = resolveApproval(raw, req.headers.get('x-pushary-signature'), process.env.PUSHARY_WEBHOOK_SECRET!)
   if (!approval) return new Response('bad signature', { status: 401 })
-  await inngest.send({ name: 'pushary/decision.resolved', data: { ...approval } })
+  await inngest.send({ id: deterministicKey([approval.correlationId, 'resolved']), name: 'pushary/decision.resolved', data: { ...approval } })
   return new Response('ok')
 }
 ```
