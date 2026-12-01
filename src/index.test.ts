@@ -48,6 +48,12 @@ describe('isAffirmative', () => {
 })
 
 describe('createApproval', () => {
+  it('surfaces stopped, so a run is not parked on a decision that was never opened', async () => {
+    installFetch({ decisionId: 'never-stored', status: 'stopped', answered: false, handoffAction: 'stop' })
+    const out = await createApproval(CONFIG, { externalId: 'u', question: 'Go?', callbackUrl: 'https://a.example', idempotencyKey: 'k' })
+    expect(out.status).toBe('stopped')
+  })
+
   it('creates a non-waiting decision with the callback and surfaces reachability', async () => {
     const calls = installFetch({
       decisionId: 'd1',

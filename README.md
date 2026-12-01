@@ -34,12 +34,13 @@ import { connect, createApproval, deterministicKey, resolveApproval } from '@pus
 const config = { apiKey: process.env.PUSHARY_API_KEY! }
 const { universalLink } = await connect(config, user.id) // once per user: show them this link
 
-const { correlationId } = await createApproval(config, {
+const { correlationId, status } = await createApproval(config, {
   externalId: user.id,
   question: 'Approve a $480 refund?',
   callbackUrl: `${process.env.PUBLIC_URL}/pushary/callback`,
   idempotencyKey: deterministicKey([runId, 'refund-approval']),
 })
+if (status === 'stopped') throw new Error('The agent was stopped in Pushary.') // nobody was asked, nothing to wait for
 // Save correlationId against the run, then park it. Nothing runs while it waits.
 
 const approval = resolveApproval(rawBody, signature, process.env.PUSHARY_WEBHOOK_SECRET!)
@@ -89,7 +90,7 @@ import { createApproval, resolveApproval, deterministicKey } from '@pushary/dura
 export const refund = inngest.createFunction(
   { id: 'refund', triggers: { event: 'app/refund.requested' } },
   async ({ event, step }) => {
-    const { correlationId } = await step.run('ask-human', () =>
+    const { correlationId, status } = await step.run('ask-human', () =>
       createApproval(
         { apiKey: process.env.PUSHARY_API_KEY! },
         {
@@ -100,6 +101,7 @@ export const refund = inngest.createFunction(
         },
       ),
     )
+    if (status === 'stopped') return
 
     const answered = await step.waitForEvent('wait-for-answer', {
       event: 'pushary/decision.resolved',
@@ -143,7 +145,8 @@ export async function refundWorkflow(userId: string, amount: number) {
   const approve = defineSignal<[{ answer: string; approved: boolean }]>('pushary_answer')
   let result: { approved: boolean } | null = null
   setHandler(approve, (a) => { result = a })
-  await askHuman(userId, amount, workflowInfo().workflowId)
+  const { status } = await askHuman(userId, amount, workflowInfo().workflowId)
+  if (status === 'stopped') return
   await condition(() => result !== null, '1 day')
   if (result?.approved) await issueRefund(userId, amount)
 }
@@ -160,7 +163,7 @@ import { createApproval, resolveApproval, deterministicKey } from '@pushary/dura
 export async function refundWorkflow(userId: string, amount: number, runId: string) {
   'use workflow'
   using webhook = createWebhook()
-  await createApproval(
+  const { status } = await createApproval(
     { apiKey: process.env.PUSHARY_API_KEY! },
     {
       externalId: userId,
@@ -169,6 +172,7 @@ export async function refundWorkflow(userId: string, amount: number, runId: stri
       idempotencyKey: deterministicKey([runId, 'refund-approval']),
     },
   )
+  if (status === 'stopped') return
   const request = await webhook // parks here until the callback arrives
   const approval = resolveApproval(
     await request.text(),
@@ -186,6 +190,7 @@ verifies the HMAC signature) before you act.
 
 - `connect(config, externalId)`: enroll an end-user's phone, returns `EnrollResult`.
 - `createApproval(config, input)`: open a durable decision, returns `{ decisionId, correlationId, reachable, ... }`.
+- `createApproval` returns `status: 'stopped'` when the agent was stopped. No decision was opened and no callback will come, so end the run instead of parking it.
 - `resolveApproval(rawBody, signature, secret)`: verify + parse a callback into `{ correlationId, answer, value, approved, context? }`, or `null` if invalid.
 - `isAffirmative(answer)`: fail-closed yes/no check for a confirm answer.
 - `deterministicKey(parts)`: a stable idempotency key from your run + step ids.

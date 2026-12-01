@@ -20,7 +20,7 @@ const config = { apiKey: process.env.PUSHARY_API_KEY! }
 export const refund = inngest.createFunction(
   { id: 'refund', triggers: { event: 'app/refund.requested' } },
   async ({ event, step }) => {
-    const { correlationId } = await step.run('ask-human', () =>
+    const { correlationId, status } = await step.run('ask-human', () =>
       createApproval(config, {
         externalId: event.data.userId,
         question: `Approve a $${event.data.amount} refund?`,
@@ -28,6 +28,7 @@ export const refund = inngest.createFunction(
         idempotencyKey: deterministicKey([event.id, 'refund-approval']),
       }),
     )
+    if (status === 'stopped') return
     await saveCorrelation(correlationId, event.id) // your run <-> correlationId map
   },
 )

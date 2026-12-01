@@ -52,6 +52,7 @@ export interface CreatedApproval {
   readonly decisionId: string
   /** Same value as decisionId; the callback echoes it as `correlationId`. */
   readonly correlationId: string
+  /** `stopped` means no decision was opened and no callback will come, so do not park a run on it. */
   readonly status: string
   /** Whether the decision could reach the end-user at create time (needs a specific externalId). */
   readonly reachable?: boolean
