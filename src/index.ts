@@ -10,6 +10,7 @@ import {
   type DecisionType,
   type EnrollResult,
 } from '@pushary/server'
+import { resolvePusharyCallback, resolveTimestampedPusharyCallback } from '@pushary/server/adapters'
 
 // Re-exported so a callback route needs one import from this package.
 export {
@@ -142,19 +143,6 @@ export const createApproval = async (
   }
 }
 
-const approvalFromCallback = (rawBody: string): PusharyApproval | null => {
-  const cb = parseDecisionCallback(rawBody)
-  if (!cb) return null
-  return {
-    correlationId: cb.correlationId,
-    answer: cb.answer,
-    value: cb.value,
-    approved: isAffirmative(cb.answer),
-    context: cb.context,
-    answeredAt: cb.answeredAt,
-  }
-}
-
 /**
  * Verify a callback from its `Pushary-Signature` header and parse it into a typed
  * approval. Returns null if the signature is invalid, carries no timestamp, or is
@@ -166,7 +154,7 @@ export const resolveTimestampedApproval = (
   signature: string | null | undefined,
   secret: string,
 ): PusharyApproval | null =>
-  verifyTimestampedWebhookSignature(rawBody, signature, secret) ? approvalFromCallback(rawBody) : null
+  resolveTimestampedPusharyCallback(rawBody, signature, secret)
 
 /**
  * Verify a callback's signature and parse it into a typed approval. Accepts the
@@ -178,4 +166,4 @@ export const resolveApproval = (
   signature: string | null | undefined,
   secret: string,
 ): PusharyApproval | null =>
-  verifyWebhookSignature(rawBody, signature, secret) ? approvalFromCallback(rawBody) : null
+  resolvePusharyCallback(rawBody, signature, secret)

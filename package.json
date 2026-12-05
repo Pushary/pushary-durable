@@ -1,6 +1,6 @@
 {
   "name": "@pushary/durable",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Phone approvals for Inngest, Temporal and Vercel Workflow runs. Your workflow asks, your user taps Approve or Deny.",
   "author": "Pushary <business@pushary.com>",
   "homepage": "https://pushary.com/human-in-the-loop",
@@ -41,7 +41,7 @@
     "prepublishOnly": "npm run build && npm run typecheck"
   },
   "dependencies": {
-    "@pushary/server": "^2.10.0"
+    "@pushary/server": "^2.12.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
