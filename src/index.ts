@@ -4,13 +4,22 @@ import {
   isApproved,
   parseDecisionCallback,
   verifyWebhookSignature,
+  verifyTimestampedWebhookSignature,
   SIGNATURE_HEADER,
+  TIMESTAMPED_SIGNATURE_HEADER,
   type DecisionType,
   type EnrollResult,
 } from '@pushary/server'
 
 // Re-exported so a callback route needs one import from this package.
-export { SIGNATURE_HEADER, verifyWebhookSignature, parseDecisionCallback, deterministicKey }
+export {
+  SIGNATURE_HEADER,
+  TIMESTAMPED_SIGNATURE_HEADER,
+  verifyWebhookSignature,
+  verifyTimestampedWebhookSignature,
+  parseDecisionCallback,
+  deterministicKey,
+}
 
 export interface PusharyDurableConfig {
   /** Your Pushary API key (pk_xxx.xxx). Defaults to `process.env.PUSHARY_API_KEY`. */
@@ -133,18 +142,7 @@ export const createApproval = async (
   }
 }
 
-/**
- * Verify a callback's signature and parse it into a typed approval. Returns null if
- * the signature is invalid or the body is not a decision callback, so a spoofed or
- * malformed request never resumes your workflow. Verify happens FIRST; only a valid
- * signature is parsed.
- */
-export const resolveApproval = (
-  rawBody: string,
-  signature: string | null | undefined,
-  secret: string,
-): PusharyApproval | null => {
-  if (!verifyWebhookSignature(rawBody, signature, secret)) return null
+const approvalFromCallback = (rawBody: string): PusharyApproval | null => {
   const cb = parseDecisionCallback(rawBody)
   if (!cb) return null
   return {
@@ -156,3 +154,28 @@ export const resolveApproval = (
     answeredAt: cb.answeredAt,
   }
 }
+
+/**
+ * Verify a callback from its `Pushary-Signature` header and parse it into a typed
+ * approval. Returns null if the signature is invalid, carries no timestamp, or is
+ * more than 300 seconds from now, or if the body is not a decision callback, so a
+ * spoofed, malformed or replayed request never resumes your workflow.
+ */
+export const resolveTimestampedApproval = (
+  rawBody: string,
+  signature: string | null | undefined,
+  secret: string,
+): PusharyApproval | null =>
+  verifyTimestampedWebhookSignature(rawBody, signature, secret) ? approvalFromCallback(rawBody) : null
+
+/**
+ * Verify a callback's signature and parse it into a typed approval. Accepts the
+ * body-only `X-Pushary-Signature`, which a captured callback can replay: prefer
+ * `resolveTimestampedApproval`.
+ */
+export const resolveApproval = (
+  rawBody: string,
+  signature: string | null | undefined,
+  secret: string,
+): PusharyApproval | null =>
+  verifyWebhookSignature(rawBody, signature, secret) ? approvalFromCallback(rawBody) : null

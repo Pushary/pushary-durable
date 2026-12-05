@@ -29,7 +29,7 @@ npm i @pushary/durable
 ```
 
 ```ts
-import { connect, createApproval, deterministicKey, resolveApproval } from '@pushary/durable'
+import { connect, createApproval, deterministicKey, resolveTimestampedApproval } from '@pushary/durable'
 
 const config = { apiKey: process.env.PUSHARY_API_KEY! }
 const { universalLink } = await connect(config, user.id) // once per user: show them this link
@@ -43,7 +43,7 @@ const { correlationId, status } = await createApproval(config, {
 if (status === 'stopped') throw new Error('The agent was stopped in Pushary.') // nobody was asked, nothing to wait for
 // Save correlationId against the run, then park it. Nothing runs while it waits.
 
-const approval = resolveApproval(rawBody, signature, process.env.PUSHARY_WEBHOOK_SECRET!)
+const approval = resolveTimestampedApproval(rawBody, request.headers.get('pushary-signature'), process.env.PUSHARY_WEBHOOK_SECRET!)
 if (approval?.approved) await resumeRun(approval.correlationId)
 ```
 
@@ -61,8 +61,9 @@ whichever one you already run.
 2. `createApproval(config, { callbackUrl, idempotencyKey, ... })` opens a durable
    decision and returns immediately. Store the `correlationId` against your run and
    park the workflow.
-3. When the human answers, Pushary POSTs your `callbackUrl`. `resolveApproval(raw,
-   signature, secret)` verifies the signature and hands you `{ approved, answer }`.
+3. When the human answers, Pushary POSTs your `callbackUrl`. `resolveTimestampedApproval(raw,
+   request.headers.get('pushary-signature'), secret)` verifies the timestamped signature,
+   refuses a replay, and hands you `{ approved, answer }`.
    Look up the parked run by `correlationId` and resume it.
 
 The wait is durable on Pushary's side (a decisions ledger) and on yours (the
@@ -85,7 +86,7 @@ The example signs test answers locally and reopens a temporary SQLite database f
 ## Inngest
 
 ```ts
-import { createApproval, resolveApproval, deterministicKey } from '@pushary/durable'
+import { createApproval, resolveTimestampedApproval, deterministicKey } from '@pushary/durable'
 
 export const refund = inngest.createFunction(
   { id: 'refund', triggers: { event: 'app/refund.requested' } },
@@ -117,7 +118,7 @@ export const refund = inngest.createFunction(
 // mount one route that turns Pushary callbacks into Inngest events:
 export async function POST(req: Request) {
   const raw = await req.text()
-  const approval = resolveApproval(raw, req.headers.get('x-pushary-signature'), process.env.PUSHARY_WEBHOOK_SECRET!)
+  const approval = resolveTimestampedApproval(raw, req.headers.get('pushary-signature'), process.env.PUSHARY_WEBHOOK_SECRET!)
   if (!approval) return new Response('bad signature', { status: 401 })
   await inngest.send({ id: deterministicKey([approval.correlationId, 'resolved']), name: 'pushary/decision.resolved', data: { ...approval } })
   return new Response('ok')
@@ -158,7 +159,7 @@ export async function refundWorkflow(userId: string, amount: number) {
 
 ```ts
 import { createWebhook } from 'workflow'
-import { createApproval, resolveApproval, deterministicKey } from '@pushary/durable'
+import { createApproval, resolveTimestampedApproval, deterministicKey } from '@pushary/durable'
 
 export async function refundWorkflow(userId: string, amount: number, runId: string) {
   'use workflow'
@@ -174,27 +175,28 @@ export async function refundWorkflow(userId: string, amount: number, runId: stri
   )
   if (status === 'stopped') return
   const request = await webhook // parks here until the callback arrives
-  const approval = resolveApproval(
+  const approval = resolveTimestampedApproval(
     await request.text(),
-    request.headers.get('x-pushary-signature'),
+    request.headers.get('pushary-signature'),
     process.env.PUSHARY_WEBHOOK_SECRET!,
   )
   if (approval?.approved) await issueRefund(userId, amount)
 }
 ```
 
-The resume URL is not authentication on its own, so always `resolveApproval` (which
-verifies the HMAC signature) before you act.
+The resume URL is not authentication on its own, so always `resolveTimestampedApproval`
+(which verifies the timestamped HMAC signature) before you act.
 
 ## API
 
 - `connect(config, externalId)`: enroll an end-user's phone, returns `EnrollResult`.
 - `createApproval(config, input)`: open a durable decision, returns `{ decisionId, correlationId, reachable, ... }`.
 - `createApproval` returns `status: 'stopped'` when the agent was stopped. No decision was opened and no callback will come, so end the run instead of parking it.
-- `resolveApproval(rawBody, signature, secret)`: verify + parse a callback into `{ correlationId, answer, value, approved, context? }`, or `null` if invalid.
+- `resolveTimestampedApproval(rawBody, signature, secret)`: verify the `Pushary-Signature` header and parse the callback into `{ correlationId, answer, value, approved, context? }`, or `null` if invalid. Refuses a body-only signature and a timestamp more than 300 seconds from now, so a captured callback cannot be replayed.
+- `resolveApproval(rawBody, signature, secret)`: the same over the body-only `X-Pushary-Signature`, which has no replay protection. Kept for existing routes; move them to `resolveTimestampedApproval`.
 - `isAffirmative(answer)`: fail-closed yes/no check for a confirm answer.
 - `deterministicKey(parts)`: a stable idempotency key from your run + step ids.
-- Re-exports: `verifyWebhookSignature`, `parseDecisionCallback`, `SIGNATURE_HEADER`.
+- Re-exports: `verifyTimestampedWebhookSignature`, `TIMESTAMPED_SIGNATURE_HEADER`, `verifyWebhookSignature`, `parseDecisionCallback`, `SIGNATURE_HEADER`.
 
 ## Example
 

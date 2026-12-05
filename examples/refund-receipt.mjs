@@ -4,14 +4,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { resolveApproval } from '@pushary/durable'
+import { resolveTimestampedApproval } from '@pushary/durable'
 
 const directory = mkdtempSync(join(tmpdir(), 'pushary-refund-'))
 const database = join(directory, 'orders.sqlite')
 const secret = randomBytes(32).toString('hex')
 
 function receiveCallback(body, signature) {
-  const decision = resolveApproval(body, signature, secret)
+  const decision = resolveTimestampedApproval(body, signature, secret)
   if (!decision) return 401
 
   const db = new DatabaseSync(database)
@@ -30,7 +30,8 @@ function receiveCallback(body, signature) {
 
 function deliver(decisionId, answer) {
   const body = JSON.stringify({ correlationId: decisionId, answer, answeredAt: new Date().toISOString() })
-  const signature = createHmac('sha256', secret).update(body).digest('hex')
+  const timestamp = Math.floor(Date.now() / 1000)
+  const signature = `t=${timestamp},v1=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`
   return receiveCallback(body, signature)
 }
 

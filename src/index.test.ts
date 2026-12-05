@@ -3,9 +3,11 @@ import { createHmac } from 'crypto'
 import {
   createApproval,
   resolveApproval,
+  resolveTimestampedApproval,
   isAffirmative,
   connect,
   SIGNATURE_HEADER,
+  TIMESTAMPED_SIGNATURE_HEADER,
 } from './index'
 
 interface Recorded {
@@ -34,6 +36,9 @@ afterEach(() => {
 const CONFIG = { apiKey: 'pk_x.sk_y', baseUrl: 'https://pushary.com/api/v1/server' }
 const SECRET = 'whsec_test'
 const sign = (body: string) => createHmac('sha256', SECRET).update(body).digest('hex')
+const signTimestamped = (body: string, unixSeconds: number) =>
+  `t=${unixSeconds},v1=${createHmac('sha256', SECRET).update(`${unixSeconds}.${body}`).digest('hex')}`
+const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 describe('isAffirmative', () => {
   it('is true only for affirmative confirm answers', () => {
@@ -123,8 +128,45 @@ describe('resolveApproval', () => {
   })
 })
 
+describe('resolveTimestampedApproval', () => {
+  const body = JSON.stringify({
+    correlationId: 'd1',
+    answer: 'yes',
+    answeredAt: '2026-07-17T00:00:00Z',
+    context: 'run_9',
+  })
+
+  it('verifies a fresh timestamped signature, then parses answer + fail-closed approved', () => {
+    const out = resolveTimestampedApproval(body, signTimestamped(body, nowSeconds()), SECRET)
+    expect(out?.correlationId).toBe('d1')
+    expect(out?.approved).toBe(true)
+    expect(out?.context).toBe('run_9')
+  })
+
+  it('refuses a replayed callback whose timestamp is past the tolerance', () => {
+    expect(resolveTimestampedApproval(body, signTimestamped(body, nowSeconds() - 301), SECRET)).toBeNull()
+  })
+
+  it('refuses a body-only signature moved into the timestamped header', () => {
+    expect(resolveTimestampedApproval(body, sign(body), SECRET)).toBeNull()
+  })
+
+  it('refuses a validly-signed body that is not a decision callback', () => {
+    const other = JSON.stringify({ hello: 'world' })
+    expect(resolveTimestampedApproval(other, signTimestamped(other, nowSeconds()), SECRET)).toBeNull()
+  })
+
+  it('marks a decline as not approved but still returns the answer', () => {
+    const declined = JSON.stringify({ correlationId: 'd2', answer: 'no', answeredAt: '' })
+    const out = resolveTimestampedApproval(declined, signTimestamped(declined, nowSeconds()), SECRET)
+    expect(out?.approved).toBe(false)
+    expect(out?.answer).toBe('no')
+  })
+})
+
 describe('exports', () => {
   it('re-exports the signature header for callback routes', () => {
     expect(SIGNATURE_HEADER).toBe('x-pushary-signature')
+    expect(TIMESTAMPED_SIGNATURE_HEADER).toBe('pushary-signature')
   })
 })
