@@ -72,7 +72,9 @@ describe('createApproval', () => {
       question: 'Approve $50 refund?',
       callbackUrl: 'https://app.example.com/webhooks/pushary',
       idempotencyKey: 'run_9:approve',
+      fallback: { team: { targetKind: 'role', targetRole: 'admin' }, afterSeconds: 300 } as const,
     })
+    expect(calls[0].body?.fallback).toEqual({ team: { targetKind: 'role', targetRole: 'admin' }, afterSeconds: 300 })
     expect(calls[0].url).toBe('https://pushary.com/api/v1/server/decisions')
     expect(calls[0].method).toBe('POST')
     expect(calls[0].body?.wait).toBe(false)

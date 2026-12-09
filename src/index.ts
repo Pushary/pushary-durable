@@ -7,6 +7,7 @@ import {
   verifyTimestampedWebhookSignature,
   SIGNATURE_HEADER,
   TIMESTAMPED_SIGNATURE_HEADER,
+  type DecisionFallback,
   type DecisionType,
   type EnrollResult,
 } from '@pushary/server'
@@ -56,6 +57,8 @@ export interface CreateApprovalInput {
   readonly expiresInSeconds?: number
   /** Refuse (throw) instead of opening a decision the end-user cannot receive. */
   readonly requireReachable?: boolean
+  /** Also ask this backup person if the end user has not answered: one end user (`externalId`) or a `team` target, after `afterSeconds`. */
+  readonly fallback?: DecisionFallback
 }
 
 export interface CreatedApproval {
@@ -130,6 +133,7 @@ export const createApproval = async (
     idempotencyKey: input.idempotencyKey,
     expiresInSeconds: input.expiresInSeconds,
     requireReachable: input.requireReachable,
+    ...(input.fallback ? { fallback: input.fallback } : {}),
     agentName: config.agentName,
     wait: false,
   })
