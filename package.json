@@ -1,7 +1,7 @@
 {
   "name": "@pushary/durable",
-  "version": "0.4.0",
-  "description": "Phone approvals for Inngest, Temporal and Vercel Workflow runs. Your workflow asks, your user taps Approve or Deny.",
+  "version": "0.4.1",
+  "description": "Phone approvals for Inngest, Temporal and Vercel Workflow runs. Your workflow asks, your user taps Approve or Deny. Miss the push and Pushary can call them.",
   "author": "Pushary <business@pushary.com>",
   "homepage": "https://pushary.com/human-in-the-loop",
   "repository": {
@@ -64,6 +64,7 @@
     "approval",
     "workflow",
     "webhook",
-    "tool-approval"
+    "tool-approval",
+    "phone-call"
   ]
 }
