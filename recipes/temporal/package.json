@@ -1,0 +1,24 @@
+{
+  "name": "pushary-durable-recipe-temporal",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pushary/durable": "^0.4.1",
+    "@temporalio/client": "^1.28.0",
+    "@temporalio/workflow": "^1.28.0"
+  },
+  "devDependencies": {
+    "@temporalio/testing": "^1.28.0",
+    "@temporalio/worker": "^1.28.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

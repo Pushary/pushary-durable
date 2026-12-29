@@ -1,0 +1,23 @@
+{
+  "name": "pushary-durable-recipe-trigger",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pushary/durable": "^0.4.1",
+    "@pushary/server": "^2.19.0",
+    "@trigger.dev/sdk": "^4.9.10"
+  },
+  "devDependencies": {
+    "@trigger.dev/core": "^4.9.10",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

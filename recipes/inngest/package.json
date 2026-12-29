@@ -1,0 +1,22 @@
+{
+  "name": "pushary-durable-recipe-inngest",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pushary/durable": "^0.4.1",
+    "inngest": "^4.28.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "inngest-cli": "^1.60.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}
